@@ -1,12 +1,16 @@
 from aiogram import Bot,Dispatcher,F,types
 import asyncio
 from aiogram.types import (KeyboardButton,ReplyKeyboardMarkup,InlineKeyboardButton,InlineKeyboardMarkup,CallbackQuery,Message)
-# from database import connect,create_table,add_item,show_item_by_id,show_items,ordered_product,ordered
-from database import add_event,connect,create_table,show_events,mini_registration
+from database import create_table,connect,add_vacancy,vacancies,vacancy_byid,send_to_application,app
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 from dotenv import load_dotenv
 import os
+from groq import Groq
+
+
+groq=Groq(api_key=os.getenv('GROQ'))
+
 
 bot =Bot(os.getenv('TOKEN'))
 
@@ -388,184 +392,146 @@ dp=Dispatcher()
 
 
 
-
-# class AddItems(StatesGroup):
-#     title=State()
-#     category=State()
-#     price=State()
-#     photo_id=State()
-
-
-
-
-# @dp.message(F.text=='/start')
-# async def beginning(message:Message):
-#    but= ReplyKeyboardMarkup(
-#        keyboard=[
-#           [ KeyboardButton(text='Add product'),KeyboardButton(text='Show all my products')],
-#           [KeyboardButton(text='Ordered'),KeyboardButton(text='Help')]
-#        ],resize_keyboard=True
-#    )
-#    await message.answer(f'Hello @{message.from_user.username}',reply_markup=but)
-
-
-# @dp.message(F.text=='Add product')
-# async def add_title(message:Message,state:FSMContext):
-#     await message.answer('Send name for product')
-#     await state.set_state(AddItems.title)
-
-
-# @dp.message(AddItems.title)
-# async def add_category(message:Message,state:FSMContext):
-#     await state.update_data(title=message.text)
-#     await message.answer(f'Enter category for yout product')
-#     await state.set_state(AddItems.category)
-
-
-# @dp.message(AddItems.category)
-# async def category(message:Message, state:FSMContext):
-#     await state.update_data(category=message.text)
-#     await message.answer(f'Text price')
-#     await state.set_state(AddItems.price)
-
-
-# @dp.message(AddItems.price)
-# async def price(message:Message,state:FSMContext):
-#     await state.update_data(price=message.text)
-#     await message.answer(f'Send photo')
-#     await state.set_state(AddItems.photo_id)
-
-
-# @dp.message(AddItems.photo_id)
-# async def photo_id(message:Message, state:FSMContext):
-
-#     photo_id= message.photo[-1].file_id
-#     data=await state.get_data()
-#     result= await add_item(data['title'],data['category'],float(data['price']),photo_id)
-#     if result:
-#         await message.answer(f'product added to your shopping cart')
-#     else:
-#         await message.answer(f'product dont added to your shopping cart')
-#     await state.clear()
-
-# @dp.message(F.text=='Show all my products')
-# async def menu(message:Message):
-#     items=await show_items()
-#     buttons=[]
-#     for i in items:
-#         button=InlineKeyboardButton(text=f"{i['title']}||{i['price']}$", callback_data=f'items:{i["id"]}')
-#         buttons.append([button])
-#     markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-#     await message.answer('This is your products from bagg',reply_markup=markup)
-
-
-# @dp.callback_query(F.data.startswith('items'))
-# async def show_product(call:CallbackQuery):
-#     id = int(call.data.split(':')[-1])
-#     show=await show_item_by_id(id)
-#     await call.message.delete()
-#     order_button=InlineKeyboardMarkup(
-#         inline_keyboard=[
-#             [InlineKeyboardButton(text='Order now ✅', callback_data=f'order:{show['id']}')]
-#         ]
-#     )
-#     await call.message.answer_photo(photo=show['photo_id'],
-#                                 caption=f"{show['title']} || {show['price']}$",reply_markup=order_button)
-
-
-# @dp.callback_query(F.data.startswith('order:'))
-# async def order(call:CallbackQuery):
-#     id= int(call.data.split(':')[-1])
-#     user= call.from_user
-#     orders= await ordered_product(user.id,id)
-#     await call.message.delete()
-#     if not orders:
-#         await call.message.answer('U dont have orders')
-#     else:
-#         await call.message.answer('ur order has been accepted')
-
-# @dp.message(F.text=='Ordered')
-# async def menu(message:Message):
-#     user=message.from_user
-#     orders=await ordered(user.id)
-#     if not orders:
-#         await message.answer('u dont have orders ')
-#     else:
-#         text=''
-#         for order in orders:
-#             text+=f'NAME: {order['title']} || PRICE: {order['price']}$ \n\n'
-
-#         await message.answer(text)
-
-class Addevent(StatesGroup):
+class Addvacancy(StatesGroup):
     title=State()
-    description=State()
-    ticket_price=State()
+    company=State()
+    salary=State()
+
+
 
 
 
 @dp.message(F.text=='/start')
-async def begining(message:Message):
-    start_button=ReplyKeyboardMarkup(
+async def begin(message:Message):
+    main=ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text='📅 View Events'),KeyboardButton(text='🎟 My Bookings')],
-            [KeyboardButton(text='➕ Add Event')]
+            [KeyboardButton(text='💼 Vacancies'),KeyboardButton(text='📄 My applications')],
+            [KeyboardButton(text='➕ Add vacancy')]
         ],resize_keyboard=True
     )
-    user=message.from_user
-    await message.answer(f'Hello @{user.username}',reply_markup=start_button)
+    await message.answer(f'Hello @{message.from_user.id}',reply_markup=main)
 
 
-@dp.message(F.text=='➕ Add Event')
-async def add(message:Message, state:FSMContext):
-    await message.answer('Text event name')
-    await state.set_state(Addevent.title)
+@dp.message(F.text=='➕ Add vacancy')
+async def add(message:Message,state:FSMContext):
+    await message.answer("Enter vacancy title")
+    await state.set_state(Addvacancy.title)
+
+@dp.message(Addvacancy.title)
+async def title(msg:Message,state:FSMContext):
+    await state.update_data(title=msg.text)
+    await msg.answer('Text name of company')
+    await state.set_state(Addvacancy.company)
 
 
-@dp.message(Addevent.title)
-async def title(message:Message, state:FSMContext):
-    await state.update_data(title=message.text)
-    await message.answer('Write smth about event')
-    await state.set_state(Addevent.description)
+@dp.message(Addvacancy.company)
+async def company(msg:Message,state:FSMContext):
+    await state.update_data(company=msg.text)
+    await msg.answer('Text salary')
+    await state.set_state(Addvacancy.salary)
 
 
-@dp.message(Addevent.description)
-async def descr(message:Message, state:FSMContext):
-    await state.update_data(description=message.text)
-    await message.answer('How much costs tickets')
-    await state.set_state(Addevent.ticket_price)
-
-
-@dp.message(Addevent.ticket_price)
-async def price(message:Message, state:FSMContext):
+@dp.message(Addvacancy.salary)
+async def salary(msg:Message, state:FSMContext):
     data=await state.get_data()
-    result=await add_event(data['title'],data['description'],float(message.text))
-    if result:
-        await message.answer('Saved')
-    else:
-        await message.answer('dont saved')
+    vac=await add_vacancy(data["title"], data["company"], float(msg.text))
+    if vac:
+        await msg.answer('Succesfull')
+    if not vac:
+        await  msg.answer("error")
     await state.clear()
 
 
 
-@dp.message(F.text=='📅 View Events')
-async def show_all(message:Message):
-    event=await show_events()
-    buttons=[]
-    for i in event:
-        button=[InlineKeyboardButton(text=f'{i['title']}--{i['ticket_price']}',callback_data=f'event:{i['id']}')]
-        buttons.append(button)
-    markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-    await message.answer('Here list of events',reply_markup=markup)
+@dp.message(F.text=='💼 Vacancies')
+async def all_vacancy(msg:Message):
+    vacancy= await vacancies()
+    button=[]
+
+    for i in vacancy:
+        buttons=[InlineKeyboardButton(text=f'{i["title"]}--{i["salary"]}$',callback_data=f'vacancy:{i['id']}')]
+        button.append(buttons)
+    if buttons:
+        markup=InlineKeyboardMarkup(inline_keyboard=button)
+        await msg.answer('Here all the vacancies',reply_markup=markup)
+    else:
+        await msg.answer('Vacncies empty')
 
 
-# class Booking:
-#     full_name = State()
-#     phone = State()
+class Sign(StatesGroup):
+    full_name=State()
+    phone=State()
 
-# @dp.callback_query(F.data.startswith('event'))
-# async def book(call:CallbackQuery):
+@dp.callback_query(F.data.startswith('vacancy'))
+async def details(call:CallbackQuery):
+    vac_id = int(call.data.split(':')[-1])
+    v=await vacancy_byid(vac_id)
+    but=InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text='✅ Apply',callback_data=f'apply:{v["id"]}')]
     
+        ]
+    )
+    await call.message.answer(f'''
+Title: {v['title']}  ||  Company: {v['company']}
+              Salary: {v['salary']}
+''',reply_markup=but)
+
+
+@dp.callback_query(F.data.startswith('apply'))
+async def sign(call:CallbackQuery,state:FSMContext):
+    v_id=int(call.data.split(":")[-1])
+    await state.update_data(vacancy_id=v_id)
+
+
+    await call.message.answer('Enter your full_name')
+    await state.set_state(Sign.full_name)
+
+@dp.message(Sign.full_name)
+async def name(message:Message,state:FSMContext):
+    await state.update_data(full_name=message.text)
+    await message.answer('Text your phone number')
+    await state.set_state(Sign.phone)
+
+@dp.message(Sign.phone)
+async def phone(message:Message,state:FSMContext):
+    await state.update_data(phone=message.text)
+    data=await state.get_data()
+    s=await send_to_application(message.from_user.id,data['full_name'],data['phone'],data['vacancy_id'])
+    await state.clear()
+    if s:
+        await message.answer('Added to application')
+        
+    if not s:
+        await message.answer('appling goes wrong')
+    
+    await asyncio.sleep(5)
+    await message.delete()
+    
+       
+
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 async def main():

@@ -94,50 +94,118 @@ async def connect():
 
 
 
+# async def create_table():
+#     try:
+#         await conn.execute('''
+# create table if not exists (
+# id serial primary key,
+# title varchar(255),
+# description text,
+# ticket_price numeric(10,2)
+# );
+
+
+
+# create table if not exists Booking(
+# id serial primary key,
+# tg_id bigint not null,
+# event_id int references events(id),
+# full_name varchar(255),
+# phone varchar(255) not null
+# );
+# ''')
+#         print('Table created')
+#     except Exception as e:
+#         print(e,'Table dint created')
+
+# async def add_event(title,description,ticket_price):
+#     try:    
+#         await conn.execute('''insert into events(title,description,ticket_price) values($1,$2,$3)''',title,description,ticket_price)
+#         print('Sended to db')
+#         return True
+#     except Exception as e:
+#         print(e,'<Didnt sended>')
+#         return False
+
+# async def show_events():
+#     try:
+#         return await conn.fetch('select * from events')
+#     except Exception as e:
+#         print(e,'error in show_events')
+
+# async def mini_registration(full_name, phone):
+#     try:
+#         await conn.execute('insert into booking(full_name ,phone) values($1,$2)',full_name,phone)
+#         print('Booking accepted')
+#     except Exception as e:
+#         print(e,'Didnt accepted')
+
+        
+
+
+
+
 async def create_table():
     try:
         await conn.execute('''
-create table if not exists events(
+create table if not exists vacancy(
 id serial primary key,
 title varchar(255),
-description text,
-ticket_price numeric(10,2)
+company varchar(255),
+salary numeric(10,2)
 );
 
 
-
-create table if not exists Booking(
+create table if not exists application(
 id serial primary key,
 tg_id bigint not null,
-event_id int references events(id),
+vacancy_id int references vacancy(id),
 full_name varchar(255),
-phone varchar(255) not null
+phone varchar(255)
 );
+
 ''')
         print('Table created')
     except Exception as e:
-        print(e,'Table dint created')
+        print(e,'table didnt created')
 
-async def add_event(title,description,ticket_price):
-    try:    
-        await conn.execute('''insert into events(title,description,ticket_price) values($1,$2,$3)''',title,description,ticket_price)
-        print('Sended to db')
+async def add_vacancy(title,company,salary):
+    try:
+        await conn.execute('insert into vacancy(title,company,salary) values($1,$2,$3)',title,company,salary)
+        print('vacancy added')
         return True
     except Exception as e:
-        print(e,'<Didnt sended>')
+        print(e,'dont added')
         return False
 
-async def show_events():
-    try:
-        await conn.fetch('select * from events')
-    except Exception as e:
-        print(e,'error in show_events')
 
-async def mini_registration(full_name, phone):
+async def vacancies():
     try:
-        await conn.execute('insert into booking(full_name ,phone) values($1,$2)',full_name,phone)
-        print('Booking accepted')
+        return await conn.fetch('select * from vacancy')
     except Exception as e:
-        print(e,'Didnt accepted')
+        print(e,'Cant show the vacancy')
+        return False
 
-        
+async def vacancy_byid(id):
+    try:
+        return await conn.fetchrow('select * from vacancy where id = $1',id)
+    except Exception as e:
+        print(e,'<Smth go wrong in take by id>')
+
+async def send_to_application(tg_id,full_name,phone,vacancy_id):
+    try:
+        await conn.execute('insert into application(tg_id,full_name,phone,vacancy_id) values($1,$2,$3,$4)',tg_id,full_name,phone,vacancy_id)
+        print('Sended to application')
+        return True
+    except Exception as e:
+        print(e,'smth go wrong in send to app')
+        return False
+
+async def app():
+    try:
+        await conn.fetch('select * from application')
+        print('getted')
+        return True
+    except Exception as e:
+        print(e,'not getted')
+        return False

@@ -1,3 +1,6 @@
 .venv
 Bot.py
 .env
+__pycache__
+downloads
+download.py
